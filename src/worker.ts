@@ -40,6 +40,16 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
+const ALLOWED_ORIGINS = new Set(['https://shola.pro', 'http://localhost:3000']);
+
+function getCorsOrigin(request: Request): string {
+  const origin = request.headers.get('Origin');
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    return origin;
+  }
+  return 'https://shola.pro';
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -64,11 +74,18 @@ export default {
         return new Response(null, {
           status: 204,
           headers: {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, HEAD, POST, PUT, DELETE, PATCH, OPTIONS',
-            'Access-Control-Allow-Headers': '*',
+            'Access-Control-Allow-Origin': getCorsOrigin(request),
+            'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
             'Access-Control-Max-Age': '86400',
           },
+        });
+      }
+
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: { 'Content-Type': 'application/json' },
         });
       }
 
@@ -92,7 +109,7 @@ export default {
         });
 
         const resHeaders = new Headers(emdashRes.headers);
-        resHeaders.set('Access-Control-Allow-Origin', '*');
+        resHeaders.set('Access-Control-Allow-Origin', getCorsOrigin(request));
 
         return new Response(emdashRes.body, {
           status: emdashRes.status,
